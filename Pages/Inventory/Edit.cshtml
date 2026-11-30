@@ -1,0 +1,10 @@
+@page "/inventory/edit/{id:int?}"
+@model InventoryEditModel
+<h1>@(Model.Product.Id == 0 ? "Add product" : "Edit product")</h1>
+<form method="post">
+<div asp-validation-summary="All"></div>
+<label asp-for="Product.Name"></label><input asp-for="Product.Name" maxlength="80" required>
+<label asp-for="Product.Quantity"></label><input asp-for="Product.Quantity" min="0" max="100000" required>
+<label asp-for="Product.Price"></label><input asp-for="Product.Price" type="number" min="0.01" max="1000000" step="0.01" required>
+<button type="submit">Save product</button><a asp-page="Index">Cancel</a>
+</form>

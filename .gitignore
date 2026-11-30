@@ -1,0 +1,13 @@
+bin/
+obj/
+publish/
+data/
+*.db
+*.db-shm
+*.db-wal
+*.tar.gz
+.env
+*.pem
+*.key
+deployment_key*
+.DS_Store

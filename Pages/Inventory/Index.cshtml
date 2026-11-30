@@ -1,0 +1,11 @@
+@page "/inventory"
+@model InventoryIndexModel
+<h1>Inventory</h1><p>Track stock levels and unit prices.</p>
+<a asp-page="Edit">Add product</a>
+<table><thead><tr><th>Product</th><th>In stock</th><th>Unit price</th><th>Actions</th></tr></thead><tbody>
+@foreach (var product in Model.Products)
+{
+<tr><td>@product.Name</td><td>@product.Quantity</td><td>@product.Price.ToString("C", CultureInfo.GetCultureInfo("en-US"))</td>
+<td><a asp-page="Edit" asp-route-id="@product.Id">Edit</a> | <a asp-page="Delete" asp-route-id="@product.Id">Delete</a></td></tr>
+}
+</tbody></table>

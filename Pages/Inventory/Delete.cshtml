@@ -1,0 +1,4 @@
+@page "/inventory/delete/{id:int}"
+@model InventoryDeleteModel
+<h1>Delete product</h1><p>Delete <strong>@Model.Product.Name</strong> from inventory?</p>
+<form method="post"><button type="submit">Delete product</button><a asp-page="Index">Cancel</a></form>

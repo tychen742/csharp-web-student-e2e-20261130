@@ -1,0 +1,71 @@
+name: Build and deploy student web app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: student-web-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate deployment tools
+        run: |
+          for script in deploy/*.sh; do bash -n "$script"; done
+          python3 scripts/test_archive_validation.py
+      - name: Publish self-contained Linux application
+        run: dotnet publish StudentWeb.csproj -c Release -r linux-x64 --self-contained true -o publish
+      - name: Test CRUD and database persistence
+        run: python3 scripts/smoke_test.py ./publish/StudentWeb
+      - name: Package deployment
+        run: tar -czf student-web-linux-x64.tar.gz -C publish .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: student-web-linux-x64
+          path: student-web-linux-x64.tar.gz
+          retention-days: 7
+  vps_setup_test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: student-web-linux-x64
+      - name: Test server setup, SSH deployment, SQLite preservation, and rollback
+        run: bash scripts/test_vps_setup.sh
+  deploy:
+    needs: [build, vps_setup_test]
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: student-web-linux-x64
+      - name: Deploy verified app over restricted SSH
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/student_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/student_deploy' EXIT
+          ssh -T -i ~/.ssh/student_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "webdeploy@$VPS_HOST" < student-web-linux-x64.tar.gz
+      - name: Verify public inventory page
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+        run: curl --retry 3 --retry-delay 2 --fail --silent --show-error "http://$VPS_HOST/inventory" > /dev/null
